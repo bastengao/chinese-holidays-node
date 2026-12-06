@@ -1,3 +1,7 @@
+# v1.9.0
+
+Support year 2027 offline data.
+
 # v1.8.0
 
 Support year 2026 offline data.
