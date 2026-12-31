@@ -37,6 +37,7 @@ class ChineseHolidays {
   /**
    * @typedef {Object} options
    * @property {boolean} [offline=false] whether to update data from remote
+   * @property {string} [cacheDir] writable parent directory for cache and cache_temp
    */
 
   /**
@@ -52,14 +53,14 @@ class ChineseHolidays {
   static ready(optionsOrCallback) {
     // priority: online data => offline data => bundled data
     return new Promise((resolve) => {
-      const options = optionsOrCallback;
-      if (options && options.offline) {
+      const options = optionsOrCallback || {};
+      if (options.offline) {
         const book = new Book(Bundled.events());
         resolve(book);
         return;
       }
 
-      Cache.events().then((events) => {
+      Cache.events(options.cacheDir).then((events) => {
         const book = new Book(events);
         resolve(book);
         invokeCallback(optionsOrCallback, book);

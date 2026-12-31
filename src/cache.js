@@ -8,8 +8,7 @@ import Days from './days';
 
 const DataEndpoint = 'http://chinese-holidays-data.basten.me/data';
 const IndexUrl = `${DataEndpoint}/index.json`;
-const CacheDir = path.resolve(__dirname, '../cache');
-const NewCacheDir = path.resolve(__dirname, '../cache_temp');
+const defaultCacheRoot = path.resolve(__dirname, '..');
 const version = '1.9.0';
 const userAgent = `chinese-holidays-node/${version}`;
 
@@ -21,19 +20,16 @@ const userAgent = `chinese-holidays-node/${version}`;
 // 4. swithc to new cache dir
 const Cache = {
   verbose: false,
-  events() {
-    return this.loadEventsFromRemote();
+  events(cacheRoot) {
+    return this.loadEventsFromRemote(cacheRoot);
   },
 
-  loadEventsFromRemote() {
+  loadEventsFromRemote(cacheRoot = defaultCacheRoot) {
     const self = this;
-    if (!fs.existsSync(CacheDir)) {
-      fs.mkdirSync(CacheDir);
-    }
-
-    if (!fs.existsSync(NewCacheDir)) {
-      fs.mkdirSync(NewCacheDir);
-    }
+    const cacheDir = path.resolve(cacheRoot, 'cache');
+    const newCacheDir = path.resolve(cacheRoot, 'cache_temp');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.mkdirSync(newCacheDir, { recursive: true });
 
     return new Promise((resolve, reject) => {
       if (self.verbose) {
@@ -54,20 +50,20 @@ const Cache = {
           reject(error);
           return;
         }
-        const indexFile = `${CacheDir}/index.json`;
+        const indexFile = `${cacheDir}/index.json`;
         if (fs.existsSync(indexFile)) {
           if (self.checksumFromFile(indexFile) === self.checksumFromContent(body)) {
             console.log('same hash skip update');
-            resolve(Bundled.loadEventsFromDir(CacheDir));
+            resolve(Bundled.loadEventsFromDir(cacheDir));
             return;
           }
         }
-        fs.writeFileSync(`${NewCacheDir}/index.json`, body);
+        fs.writeFileSync(`${newCacheDir}/index.json`, body);
 
         const entries = JSON.parse(body);
         entries.sort((a, b) => a.year - b.year);
 
-        const promises = self.downloadEntries(entries);
+        const promises = self.downloadEntries(entries, newCacheDir);
         Promise.all(promises).then((bodys) => {
           let events = [];
           bodys.forEach((bodyOfYear) => {
@@ -79,7 +75,7 @@ const Cache = {
               reject(err);
             }
           });
-          self.moveToCurrentCacheDir(entries);
+          self.moveToCurrentCacheDir(entries, cacheDir, newCacheDir);
           resolve(events);
         }).catch((err) => {
           reject(err);
@@ -87,7 +83,7 @@ const Cache = {
       });
     });
   },
-  downloadEntries(entries) {
+  downloadEntries(entries, newCacheDir) {
     const self = this;
     return entries.map((entry) => {
       const url = `${DataEndpoint}/${entry.year}.json`;
@@ -102,19 +98,19 @@ const Cache = {
       });
 
       p.then((body) => {
-        const filename = `${NewCacheDir}/${entry.year}.json`;
+        const filename = `${newCacheDir}/${entry.year}.json`;
         fs.writeFileSync(filename, body);
       });
 
       return p;
     });
   },
-  moveToCurrentCacheDir(entries) {
+  moveToCurrentCacheDir(entries, cacheDir, newCacheDir) {
     let files = ['index.json'];
     files = files.concat(entries.map((e) => `${e.year}.json`));
     files.forEach((file) => {
-      fs.copyFileSync(`${NewCacheDir}/${file}`, `${CacheDir}/${file}`);
-      fs.unlinkSync(`${NewCacheDir}/${file}`);
+      fs.copyFileSync(`${newCacheDir}/${file}`, `${cacheDir}/${file}`);
+      fs.unlinkSync(`${newCacheDir}/${file}`);
     });
   },
   checksumFromFile(file) {
