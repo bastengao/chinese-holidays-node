@@ -51,6 +51,8 @@ const options = {
 ChineseHolidays.ready(options)
 ```
 
+如果安装目录只读，可以用 `ChineseHolidays.ready({ cacheDir: '/tmp/chinese-holidays' })` 指定可写目录。在线更新会在该目录下创建 `cache` 和 `cache_temp` 子目录。省略时仍使用包目录，离线模式不读写缓存。
+
 ### Documentation
 
 [API documentation](https://bastengao.com/chinese-holidays-node/)
